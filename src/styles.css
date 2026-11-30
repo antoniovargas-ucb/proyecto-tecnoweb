@@ -1,0 +1,16 @@
+/* Programa: src/styles.css | Utilidad: Módulo componente de la plataforma Teatro UCB. */
+@import './assets/css/fonts.css';
+@import './assets/css/tokens.css';
+@import './assets/css/reset.css';
+@import './assets/css/layout.css';
+@import './assets/css/components.css';
+@import './assets/css/views.css';
+@import './assets/css/animations.css';
+
+body {
+  margin: 0;
+  font-family: var(--font-ui, 'Inter', system-ui, sans-serif);
+  background-color: var(--color-fondo-oscuro, #0B1020);
+  color: var(--color-texto-principal, #F8FAFC);
+  min-height: 100vh;
+}

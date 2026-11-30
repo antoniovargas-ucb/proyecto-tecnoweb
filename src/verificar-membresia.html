@@ -1,0 +1,259 @@
+<!-- Programa: src/verificar-membresia.html | Utilidad: Página receptora del escaneo QR para validar el monto de pago y activar la membresía en tiempo real. -->
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Activación de Membresía QR · Primer Acto</title>
+  <link rel="icon" type="image/png" href="./assets/images/logo-ucb.png" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #131b2e 0%, #070b16 100%);
+      color: #F8FAFC;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.2rem;
+      box-sizing: border-box;
+    }
+    .verify-card {
+      background: #0B1020;
+      border: 2px solid #F2C230;
+      border-radius: 18px;
+      max-width: 520px;
+      width: 100%;
+      padding: 2rem 1.8rem;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid #22C55E;
+      color: #4ade80;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .badge-pending {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid #38BDF8;
+      color: #7DD3FC;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .badge-err {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid #EF4444;
+      color: #FCA5A5;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .detail-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: left;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #CBD5E1;
+      margin: 1.1rem 0 1.3rem;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .detail-box strong { color: #F2C230; }
+    .verify-form {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(242, 194, 48, 0.35);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 0.4rem;
+    }
+    .verify-form label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 6px;
+    }
+    .verify-hint {
+      font-size: 12px;
+      color: #94A3B8;
+      margin: 0 0 10px;
+      line-height: 1.4;
+    }
+    .verify-input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .verify-input {
+      flex: 1;
+      min-width: 160px;
+      background: #070B16;
+      border: 1.5px solid rgba(242, 194, 48, 0.55);
+      border-radius: 10px;
+      color: #F8FAFC;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-family: 'Consolas', 'JetBrains Mono', monospace;
+      outline: none;
+    }
+    .verify-input:focus {
+      border-color: #00B5D8;
+      box-shadow: 0 0 0 3px rgba(0, 181, 216, 0.2);
+    }
+    .btn-verify {
+      background: #F2C230;
+      color: #0B1020;
+      font-weight: 800;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-verify:disabled { opacity: 0.6; cursor: not-allowed; }
+    .verify-error-msg {
+      color: #FCA5A5;
+      font-size: 12.5px;
+      margin-top: 8px;
+      min-height: 18px;
+      font-weight: 600;
+    }
+    @media (max-width: 480px) {
+      body { padding: 0.8rem; }
+      .verify-card { padding: 1.4rem 1.1rem; }
+      .btn-verify { width: 100%; box-sizing: border-box; }
+    }
+  </style>
+</head>
+<body>
+  <main class="verify-card">
+    <img src="./assets/images/logo-ucb.png" alt="UCB" width="52" height="52" style="margin-bottom:10px; object-fit:contain;" />
+    <h1 style="margin:0 0 8px; font-size:1.45rem;">Pago y Activación de Membresía · Primer Acto</h1>
+    <div id="verify-membresia-container"></div>
+  </main>
+
+  <script src="./qr.js"></script>
+  <script>
+    (function () {
+      const container = document.getElementById('verify-membresia-container');
+      const lectura = window.TeatroQR.leerDatosMembresiaURL(window.location.search);
+
+      function escapar(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      if (!lectura.ok) {
+        container.innerHTML = `
+          <div class="badge-err">🚫 Orden QR Inválida</div>
+          <p style="color:#FCA5A5; font-size:14px;">${escapar(lectura.mensaje)}</p>
+        `;
+        return;
+      }
+
+      const d = lectura.datos;
+
+      function renderActivada(reg, msg) {
+        container.innerHTML = `
+          <div class="badge-ok">✓ Pago Verificado · Membresía Activada</div>
+          <p style="color:#CBD5E1; font-size:13.5px; margin:0;">${escapar(msg)}</p>
+          <div class="detail-box">
+            <div><strong>Plan Adquirido:</strong> ${escapar(reg.plan)}</div>
+            <div><strong>Titular:</strong> ${escapar(reg.usuario)} ${reg.email ? '(' + escapar(reg.email) + ')' : ''}</div>
+            <div><strong>Monto Pagado:</strong> ${Number(reg.monto).toFixed(2)} BOB</div>
+            <div><strong>Orden QR:</strong> ${escapar(reg.mem_uid)}</div>
+            <div><strong>Estado:</strong> Activa en tiempo real</div>
+          </div>
+        `;
+      }
+
+      if (lectura.yaActivada) {
+        renderActivada(d, 'Esta membresía ya fue pagada y activada en tu cuenta.');
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="badge-pending">⏳ Pendiente de Confirmación de Pago</div>
+        <p style="color:#CBD5E1; font-size:13.5px; margin:0;">
+          Ingresa el monto exacto en bolivianos (BOB) del plan seleccionado para activar tu membresía en directo.
+        </p>
+        <div class="detail-box">
+          <div><strong>Plan Seleccionado:</strong> ${escapar(d.plan)}</div>
+          <div><strong>Titular:</strong> ${escapar(d.usuario)} ${d.email ? '(' + escapar(d.email) + ')' : ''}</div>
+          <div><strong>Orden QR:</strong> ${escapar(d.mem_uid)}</div>
+        </div>
+        <form id="form-activar-membresia" class="verify-form" autocomplete="off">
+          <label for="monto-membresia-input">Monto a Pagar (BOB) *</label>
+          <p class="verify-hint">
+            Ingresa el monto exacto correspondiente al plan <strong>${escapar(d.plan)}</strong> para confirmar y activar tu membresía.
+          </p>
+          <div class="verify-input-row">
+            <input
+              type="number"
+              step="0.01"
+              min="1"
+              id="monto-membresia-input"
+              class="verify-input"
+              placeholder="Ej. ${escapar(d.monto)}"
+              required
+              autofocus
+            />
+            <button type="submit" id="btn-activar-membresia" class="btn-verify">✓ Activar Membresía</button>
+          </div>
+          <div id="verify-error-msg" class="verify-error-msg"></div>
+        </form>
+      `;
+
+      const form = document.getElementById('form-activar-membresia');
+      const input = document.getElementById('monto-membresia-input');
+      const btn = document.getElementById('btn-activar-membresia');
+      const errMsg = document.getElementById('verify-error-msg');
+
+      form.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        errMsg.textContent = '';
+        btn.disabled = true;
+        btn.textContent = 'Verificando...';
+
+        const res = await window.TeatroQR.confirmarPagoMembresiaDesdeURL(window.location.search, input.value);
+        if (!res.ok) {
+          errMsg.textContent = res.mensaje || 'El monto ingresado no es correcto.';
+          btn.disabled = false;
+          btn.textContent = '✓ Activar Membresía';
+          input.focus();
+          return;
+        }
+        renderActivada(res.registro, res.mensaje);
+      });
+    })();
+  </script>
+</body>
+</html>

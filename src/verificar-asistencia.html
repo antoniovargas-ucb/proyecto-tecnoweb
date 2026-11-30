@@ -1,0 +1,352 @@
+<!-- Programa: src/verificar-asistencia.html | Utilidad: Página receptora del escaneo QR con campo de código para verificar la asistencia en tiempo real en la base de datos. -->
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verificación de Asistencia QR · Primer Acto</title>
+  <link rel="icon" type="image/png" href="./assets/images/logo-ucb.png" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #131b2e 0%, #070b16 100%);
+      color: #F8FAFC;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.2rem;
+      box-sizing: border-box;
+    }
+    .verify-card {
+      background: #0B1020;
+      border: 2px solid #F2C230;
+      border-radius: 18px;
+      max-width: 540px;
+      width: 100%;
+      padding: 2rem 1.8rem;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid #22C55E;
+      color: #4ade80;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .badge-pending {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(242, 194, 48, 0.14);
+      border: 1px solid #F2C230;
+      color: #FDE047;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .badge-err {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid #EF4444;
+      color: #FCA5A5;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .detail-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: left;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #CBD5E1;
+      margin: 1.1rem 0 1.3rem;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .detail-box strong { color: #F2C230; }
+    .verify-form {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(242, 194, 48, 0.35);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 1rem;
+    }
+    .verify-form label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 6px;
+    }
+    .verify-hint {
+      font-size: 12px;
+      color: #94A3B8;
+      margin: 0 0 10px;
+      line-height: 1.4;
+    }
+    .verify-input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .verify-input {
+      flex: 1;
+      min-width: 180px;
+      background: #070B16;
+      border: 1.5px solid rgba(242, 194, 48, 0.55);
+      border-radius: 10px;
+      color: #F8FAFC;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: 'Consolas', 'JetBrains Mono', monospace;
+      outline: none;
+    }
+    .verify-input:focus {
+      border-color: #00B5D8;
+      box-shadow: 0 0 0 3px rgba(0, 181, 216, 0.2);
+    }
+    .btn-verify {
+      background: #F2C230;
+      color: #0B1020;
+      font-weight: 800;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-verify:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .verify-error-msg {
+      color: #FCA5A5;
+      font-size: 12.5px;
+      margin-top: 8px;
+      min-height: 16px;
+    }
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      color: #F2C230;
+      border: 1px solid rgba(242, 194, 48, 0.5);
+      font-weight: 700;
+      text-decoration: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      margin-top: 6px;
+    }
+    @media (max-width: 480px) {
+      body { padding: 0.8rem; }
+      .verify-card { padding: 1.4rem 1.1rem; }
+      .btn-verify, .btn-back { width: 100%; box-sizing: border-box; }
+    }
+  </style>
+</head>
+<body>
+  <main class="verify-card">
+    <img src="./assets/images/logo-ucb.png" alt="UCB" width="52" height="52" style="margin-bottom:10px; object-fit:contain;" />
+    <h1 style="margin:0 0 8px; font-size:1.45rem;">Control de Acceso QR · Primer Acto</h1>
+    <div id="verify-status-container"></div>
+  </main>
+
+  <script src="./qr.js"></script>
+  <script>
+    (function () {
+      const container = document.getElementById('verify-status-container');
+      const lectura = window.TeatroQR.leerYValidarDatosURL(window.location.search);
+
+      function escapar(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function renderVerificado(r, mensaje, yaRegistrada) {
+        container.innerHTML = `
+          <div class="badge-ok">✓ Asistio</div>
+          <p style="color:#CBD5E1; font-size:13.5px; margin:0;">${escapar(mensaje)}</p>
+          <div class="detail-box">
+            <div><strong>Obra:</strong> ${escapar(r.obra_titulo)}</div>
+            <div><strong>Código de Boleto:</strong> ${escapar(r.codigo_reserva)}</div>
+            ${r.qr_uid ? `<div><strong>ID QR Único:</strong> ${escapar(r.qr_uid)}</div>` : ''}
+            <div><strong>Espectador:</strong> ${escapar(r.usuario_nombre)} ${r.usuario_email ? '(' + escapar(r.usuario_email) + ')' : ''}</div>
+            <div><strong>Butaca / Plaza:</strong> ${escapar(r.asiento || 'General')}</div>
+            ${r.funcion ? `<div><strong>Función:</strong> ${escapar(r.funcion)}</div>` : ''}
+            <div><strong>Método:</strong> ${escapar(r.metodo_verificacion || 'escaneo_qr_sala')}</div>
+            <div><strong>Estado BD:</strong> Verificada en tiempo real (ID #${escapar(r.id_asistencia)} · ${new Date(r.fecha_asistencia).toLocaleString('es-BO')})</div>
+          </div>
+        `;
+      }
+
+      if (!lectura.ok) {
+        if (lectura.sinParametros) {
+          container.innerHTML = `
+            <div class="badge-pending">🎟️ Verificación Manual de Entrada</div>
+            <p style="color:#CBD5E1; font-size:13.5px; margin:0 0 1.1rem;">
+              Ingresa el código de reserva del boleto para buscarlo y verificar la asistencia en tiempo real.
+            </p>
+            <form id="form-verificar-manual" class="verify-form" autocomplete="off">
+              <label for="codigo-verificacion-input">Código de Reserva del Boleto *</label>
+              <div class="verify-input-row">
+                <input
+                  type="text"
+                  id="codigo-verificacion-input"
+                  class="verify-input"
+                  placeholder="Ej. RES-UCB-2026-1234"
+                  required
+                  autofocus
+                />
+                <button type="submit" id="btn-confirmar-codigo" class="btn-verify">✓ Verificar</button>
+              </div>
+              <div id="verify-error-msg" class="verify-error-msg"></div>
+            </form>
+          `;
+
+          const formManual = document.getElementById('form-verificar-manual');
+          const inputManual = document.getElementById('codigo-verificacion-input');
+          const errManual = document.getElementById('verify-error-msg');
+          formManual.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            errManual.textContent = '';
+            const cod = (inputManual.value || '').trim().toUpperCase();
+            let reservas = [];
+            try {
+              reservas = JSON.parse(localStorage.getItem('teatro_reservas_db') || '[]');
+            } catch {}
+            const encontrada = Array.isArray(reservas)
+              ? reservas.find(r => String(r.codigo || '').toUpperCase() === cod)
+              : null;
+            if (!encontrada) {
+              errManual.textContent = 'No se encontró ninguna reserva con ese código.';
+              return;
+            }
+            const qs = '?' + new URLSearchParams({
+              codigo: String(encontrada.codigo),
+              id_obra: String(encontrada.id_obra || 1),
+              obra: String(encontrada.obra || 'Obra Teatral'),
+              usuario: String(encontrada.asistente_nombre || encontrada.usuario_nombre || 'Espectador'),
+              email: String(encontrada.asistente_email || encontrada.usuario_email || ''),
+              id_usuario: String(encontrada.id_usuario || ''),
+              asiento: String(encontrada.butaca || 'General'),
+              funcion: String(encontrada.funcion || '')
+            }).toString();
+            const res = await window.TeatroQR.verificarAsistenciaConCodigo(qs, cod);
+            if (!res.ok) {
+              errManual.textContent = res.mensaje || 'No se pudo verificar el boleto.';
+              return;
+            }
+            renderVerificado(res.registro, res.mensaje, res.yaRegistrada);
+          });
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="badge-err">🚫 Boleto Inválido</div>
+          <p style="color:#FCA5A5; font-size:14px;">${escapar(lectura.mensaje)}</p>
+        `;
+        return;
+      }
+
+      const d = lectura.datos;
+
+      if (lectura.yaVerificada) {
+        renderVerificado(
+          {
+            id_asistencia: 'BD',
+            qr_uid: d.qr_uid,
+            codigo_reserva: d.codigo,
+            obra_titulo: d.obra,
+            usuario_nombre: d.usuario,
+            usuario_email: d.email,
+            asiento: d.asiento,
+            funcion: d.funcion,
+            metodo_verificacion: 'escaneo_qr_sala',
+            fecha_asistencia: new Date().toISOString()
+          },
+          'La asistencia de este boleto único ya se encontraba verificada en la base de datos.',
+          true
+        );
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="badge-pending">⏳ Pendiente de Verificación en Puerta</div>
+        <p style="color:#CBD5E1; font-size:13.5px; margin:0;">
+          Escaneo detectado. Ingresa la butaca asignada como contraseña para confirmar la entrada en tiempo real.
+        </p>
+        <div class="detail-box">
+          <div><strong>Obra:</strong> ${escapar(d.obra)}</div>
+          <div><strong>Código de Boleto:</strong> ${escapar(d.codigo)}</div>
+          ${d.qr_uid ? `<div><strong>ID QR Único:</strong> ${escapar(d.qr_uid)}</div>` : ''}
+          <div><strong>Espectador:</strong> ${escapar(d.usuario)} ${d.email ? '(' + escapar(d.email) + ')' : ''}</div>
+          <div><strong>Butaca / Plaza:</strong> 🔒 Protegida (ingrésala abajo para canjear)</div>
+          ${d.funcion ? `<div><strong>Función:</strong> ${escapar(d.funcion)}</div>` : ''}
+        </div>
+        <form id="form-verificar-codigo" class="verify-form" autocomplete="off">
+          <label for="codigo-verificacion-input">Contraseña de Confirmación (Lugar de Butaca) *</label>
+          <p class="verify-hint">
+            Coloca el lugar que ocupa tu butaca (ej. <code>Fila A - Asiento 1</code> o <code>A1</code>) para canjear el boleto en la base de datos.
+          </p>
+          <div class="verify-input-row">
+            <input
+              type="text"
+              id="codigo-verificacion-input"
+              class="verify-input"
+              placeholder="Ej. Fila A - Asiento 1 o A1"
+              required
+              autofocus
+            />
+            <button type="submit" id="btn-confirmar-codigo" class="btn-verify">✓ Canjear</button>
+          </div>
+          <div id="verify-error-msg" class="verify-error-msg"></div>
+        </form>
+      `;
+
+      const form = document.getElementById('form-verificar-codigo');
+      const input = document.getElementById('codigo-verificacion-input');
+      const btn = document.getElementById('btn-confirmar-codigo');
+      const errMsg = document.getElementById('verify-error-msg');
+
+      form.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        errMsg.textContent = '';
+        btn.disabled = true;
+        btn.textContent = 'Verificando...';
+
+        const res = await window.TeatroQR.verificarAsistenciaConCodigo(window.location.search, input.value);
+        if (!res.ok) {
+          errMsg.textContent = res.mensaje || 'Contraseña incorrecta.';
+          btn.disabled = false;
+          btn.textContent = '✓ Canjear';
+          input.focus();
+          return;
+        }
+
+        renderVerificado(res.registro, res.mensaje, res.yaRegistrada);
+      });
+    })();
+  </script>
+</body>
+</html>
